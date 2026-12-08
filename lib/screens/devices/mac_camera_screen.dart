@@ -80,8 +80,8 @@ class _MacCameraScreenState extends State<MacCameraScreen> {
     }
   }
 
-  /// [talk]: karşılıklı görüşme (bu cihazın kamerası + mikrofonu); yoksa yalnız izle ve dinle.
-  void _start({required bool talk}) {
+  /// [video]: bu telefonun kamerası açılsın mı; [recvOnly]: mikrofon da kapalı (yalnız izle ve dinle).
+  void _start({required bool video, required bool recvOnly}) {
     final target = _target;
     if (target == null) {
       showAppSnackBar(context, 'Önce bir cihaz kullanıcısı seçin.', error: true);
@@ -99,13 +99,11 @@ class _MacCameraScreenState extends State<MacCameraScreen> {
         : ('${target['username'] ?? ''}'.contains('mac-agent')
             ? 'Hızlı Arama'
             : (label.isNotEmpty ? label : 'Hızlı Arama'));
-    // talk: video true → mikrofon + kamera açılır, standart görüntülü arama ekranı.
-    // izle: video false + recvOnly → bu telefondan ses/görüntü gönderilmez.
     context.read<CallProvider>().call(
           target['id'] as int,
           peerName,
-          video: talk,
-          recvOnly: !talk,
+          video: video,
+          recvOnly: recvOnly,
         );
   }
 
@@ -191,7 +189,7 @@ class _MacCameraScreenState extends State<MacCameraScreen> {
                     const SizedBox(height: 20),
                     FilledButton.icon(
                       key: const ValueKey('mac_camera_talk'),
-                      onPressed: inCall ? null : () => _start(talk: true),
+                      onPressed: inCall ? null : () => _start(video: true, recvOnly: false),
                       style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14)),
                       icon: const Icon(Icons.videocam_rounded),
                       label: const Text('Görüntülü Konuş'),
@@ -199,21 +197,36 @@ class _MacCameraScreenState extends State<MacCameraScreen> {
                     const SizedBox(height: 6),
                     Text(
                       'Karşılıklı: bu telefonun kamerası ve mikrofonu da açılır, karşı tarafta görüntünüz '
-                      'görünür.',
+                      'görünür (~11 MB/dk).',
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.bodySmall?.copyWith(color: muted.color),
+                    ),
+                    const SizedBox(height: 16),
+                    FilledButton.tonalIcon(
+                      key: const ValueKey('mac_camera_watch_talk'),
+                      onPressed: inCall ? null : () => _start(video: false, recvOnly: false),
+                      style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14)),
+                      icon: const Icon(Icons.mic_rounded),
+                      label: const Text('İzle ve Konuş'),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Karşı tarafı izlerken sesiniz gider, bu telefonun kamerası kapalı kalır (~4 MB/dk).',
                       textAlign: TextAlign.center,
                       style: theme.textTheme.bodySmall?.copyWith(color: muted.color),
                     ),
                     const SizedBox(height: 16),
                     OutlinedButton.icon(
                       key: const ValueKey('mac_camera_watch'),
-                      onPressed: inCall ? null : () => _start(talk: false),
+                      onPressed: inCall ? null : () => _start(video: false, recvOnly: true),
                       style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14)),
                       icon: const Icon(Icons.visibility_rounded),
                       label: const Text('İzle ve Dinle'),
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      'Bu telefondan ses ya da görüntü gönderilmez; karşı tarafın kamerası ve mikrofonu dinlenir.',
+                      'Bu telefondan ses ya da görüntü gönderilmez; karşı tarafın kamerası ve mikrofonu '
+                      'dinlenir (~4 MB/dk).',
                       textAlign: TextAlign.center,
                       style: theme.textTheme.bodySmall?.copyWith(color: muted.color),
                     ),

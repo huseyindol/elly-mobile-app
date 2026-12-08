@@ -108,8 +108,37 @@ class WebrtcCallMedia implements CallMedia {
       );
     } else {
       for (final track in local!.getTracks()) {
-        await pc.addTrack(track, local);
+        final sender = await pc.addTrack(track, local);
+        if (track.kind == 'video') {
+          await _capVideoSender(sender, maxBitrate: 700000, maxFramerate: 20);
+        }
       }
+      if (!hasVideo) {
+        // Sesli / "İzle ve Konuş" çağrısı: karşı taraf kamera gönderiyorsa (Mac ajanı) görüntüyü alabilsin.
+        await pc.addTransceiver(
+          kind: RTCRtpMediaType.RTCRtpMediaTypeVideo,
+          init: RTCRtpTransceiverInit(direction: TransceiverDirection.RecvOnly),
+        );
+      }
+    }
+  }
+
+  Future<void> _capVideoSender(
+    RTCRtpSender sender, {
+    required int maxBitrate,
+    required int maxFramerate,
+  }) async {
+    try {
+      final params = sender.parameters;
+      final encodings = params.encodings;
+      if (encodings == null || encodings.isEmpty) return;
+      for (final enc in encodings) {
+        enc.maxBitrate = maxBitrate;
+        enc.maxFramerate = maxFramerate;
+      }
+      await sender.setParameters(params);
+    } catch (_) {
+      // Platform desteklemiyorsa varsayılanla devam et.
     }
   }
 
