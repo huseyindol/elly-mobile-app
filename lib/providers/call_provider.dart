@@ -271,8 +271,16 @@ class CallProvider extends ChangeNotifier {
 
   /// Calls panel user [userId] ([groupId]: the chat group it was started from — members skip the role hierarchy).
   ///
-  /// [recvOnly]: watches and hears the peer without opening this device's microphone/camera (Mac camera page).
-  Future<void> call(int userId, String name, {String? groupId, required bool video, bool recvOnly = false}) async {
+  /// [recvOnly]: watches and/or hears the peer without opening this device's microphone/camera (Mac camera page).
+  /// [receiveVideo]: when false, requests audio-only (`m=audio`) so the peer's camera is not opened.
+  Future<void> call(
+    int userId,
+    String name, {
+    String? groupId,
+    required bool video,
+    bool recvOnly = false,
+    bool receiveVideo = true,
+  }) async {
     if (_userId == null || userId == _userId) return;
     if (!realtime.connected) {
       _notify(
@@ -286,7 +294,7 @@ class CallProvider extends ChangeNotifier {
     }
     _sync();
     final generation = _machine.generation;
-    if (!await _openMedia(generation, video, recvOnly: recvOnly)) return;
+    if (!await _openMedia(generation, video, recvOnly: recvOnly, receiveVideo: receiveVideo)) return;
     _apply(_machine.dial(generation));
   }
 
@@ -506,19 +514,19 @@ class CallProvider extends ChangeNotifier {
     });
   }
 
-  Future<bool> _openMedia(int generation, bool video, {bool recvOnly = false}) async {
+  Future<bool> _openMedia(int generation, bool video, {bool recvOnly = false, bool receiveVideo = true}) async {
     final media = _newMedia();
     _media = media;
     String? fallback;
     try {
       if (recvOnly) {
-        await media.open(video: false, recvOnly: true); // cihaz yok — yalnız izleme
+        await media.open(video: false, recvOnly: true, receiveVideo: receiveVideo); // cihaz yok — yalnız izleme/dinleme
       } else {
         try {
-          await media.open(video: video);
+          await media.open(video: video, receiveVideo: receiveVideo);
         } on CallMediaException {
           if (!video) rethrow;
-          await media.open(video: false); // camera refused / missing → audio only (admin)
+          await media.open(video: false, receiveVideo: receiveVideo); // camera refused / missing → audio only (admin)
         }
         if (video && !media.hasVideo) fallback = 'Kamera açılamadı — sesli devam ediliyor.';
       }

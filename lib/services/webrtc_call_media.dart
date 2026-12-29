@@ -15,11 +15,13 @@ class WebrtcCallMedia implements CallMedia {
   bool _closed = false;
   bool _front = true;
   bool _recvOnly = false;
+  bool _receiveVideo = true;
 
   @override
-  Future<void> open({required bool video, bool recvOnly = false}) async {
+  Future<void> open({required bool video, bool recvOnly = false, bool receiveVideo = true}) async {
+    _receiveVideo = receiveVideo;
     if (recvOnly) {
-      // Yalnız izleme (Mac kamerası): hiçbir cihaz açılmaz, izin istenmez.
+      // Yalnız izleme / dinleme (Mac kamerası / mikrofonu): hiçbir cihaz açılmaz, izin istenmez.
       _recvOnly = true;
       return;
     }
@@ -97,11 +99,14 @@ class WebrtcCallMedia implements CallMedia {
       onRemote();
     };
     if (_recvOnly) {
-      // Yalnız izleme: yerel track yok, sadece alan (recvonly) transceiver'lar.
-      await pc.addTransceiver(
-        kind: RTCRtpMediaType.RTCRtpMediaTypeVideo,
-        init: RTCRtpTransceiverInit(direction: TransceiverDirection.RecvOnly),
-      );
+      // Yalnız izleme / dinleme: yerel track yok, sadece alan (recvonly) transceiver'lar.
+      // receiveVideo=false iken video hattı eklenmez (`m=audio` tek başına gider → Mac kamerası açılmaz).
+      if (_receiveVideo) {
+        await pc.addTransceiver(
+          kind: RTCRtpMediaType.RTCRtpMediaTypeVideo,
+          init: RTCRtpTransceiverInit(direction: TransceiverDirection.RecvOnly),
+        );
+      }
       await pc.addTransceiver(
         kind: RTCRtpMediaType.RTCRtpMediaTypeAudio,
         init: RTCRtpTransceiverInit(direction: TransceiverDirection.RecvOnly),
@@ -113,7 +118,7 @@ class WebrtcCallMedia implements CallMedia {
           await _capVideoSender(sender, maxBitrate: 700000, maxFramerate: 20);
         }
       }
-      if (!hasVideo) {
+      if (!hasVideo && _receiveVideo) {
         // Sesli / "İzle ve Konuş" çağrısı: karşı taraf kamera gönderiyorsa (Mac ajanı) görüntüyü alabilsin.
         await pc.addTransceiver(
           kind: RTCRtpMediaType.RTCRtpMediaTypeVideo,

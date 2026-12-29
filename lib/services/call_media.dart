@@ -43,9 +43,12 @@ class CallMediaException implements Exception {
 abstract class CallMedia {
   /// Microphone (+ camera). Throws [CallMediaException]. Asks the OS permission on first use.
   ///
-  /// [recvOnly]: no local devices at all — the peer is only watched and heard (Mac camera: its camera
+  /// [recvOnly]: no local devices at all — the peer is only watched and/or heard (Mac camera: its camera
   /// and microphone): no getUserMedia, no permission prompt, recvonly transceivers on [connect].
-  Future<void> open({required bool video, bool recvOnly = false});
+  ///
+  /// [receiveVideo]: when false, no video transceiver is added to the offer (`m=audio` only), so a peer such
+  /// as `elly-mac-agent` streams microphone audio without opening its camera.
+  Future<void> open({required bool video, bool recvOnly = false, bool receiveVideo = true});
 
   /// A local video track exists (the camera opened).
   bool get hasVideo;

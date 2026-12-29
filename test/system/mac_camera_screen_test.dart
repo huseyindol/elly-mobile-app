@@ -107,12 +107,29 @@ void main() {
     await tester.pump();
   });
 
+  testWidgets('"Sadece Dinle": bu telefondan cihaz açılmaz ve karşı taraftan görüntü istenmez', (tester) async {
+    await pump(tester);
+
+    await tap(tester, 'mac_camera_listen');
+
+    expect(calls.media.ops.first, 'open:false:recvonly:audioonly');
+    expect(calls.media.recvOnlyOpen, isTrue);
+    expect(calls.media.receiveVideoOpen, isFalse, reason: 'Mac kamerası açılmamalı');
+    expect(calls.media.tracksLive, isFalse, reason: 'mikrofon/kamera hiç açılmaz');
+    expect(calls.provider.hasLocalAudio, isFalse);
+    expect(calls.sentTo, contains('/app/rtc/call'));
+    expect((calls.sent.single[1] as Map)['calleeUserId'], 21);
+    calls.provider.reset();
+    await tester.pump();
+  });
+
   testWidgets('zehradol hesabı da Hızlı Arama sayfasına erişip çağrı başlatabilir', (tester) async {
     await pump(tester, who: {...me, 'id': 23, 'username': 'zehradol', 'firstName': 'Zehra', 'lastName': 'DOL'});
 
     expect(find.text('Bu alan erişiminize kapalı.'), findsNothing);
     expect(key('mac_camera_talk'), findsOneWidget);
     expect(key('mac_camera_watch'), findsOneWidget);
+    expect(key('mac_camera_listen'), findsOneWidget);
 
     await tap(tester, 'mac_camera_talk');
     expect((calls.sent.single[1] as Map)['calleeUserId'], 21);
@@ -126,6 +143,7 @@ void main() {
     expect(find.text('Bu alan erişiminize kapalı.'), findsOneWidget);
     expect(key('mac_camera_talk'), findsNothing);
     expect(key('mac_camera_watch'), findsNothing);
+    expect(key('mac_camera_listen'), findsNothing);
     expect(calls.medias, isEmpty);
   });
 }

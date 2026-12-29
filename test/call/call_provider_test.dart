@@ -103,6 +103,27 @@ void main() {
       await pumpEvents();
       expect(calls.leaks, isEmpty);
     });
+
+    test('sadece dinle (receiveVideo: false): video hattı istenmez, cihaz açılmaz', () async {
+      await started();
+      await calls.provider.call(9, 'Mac Kamerası', video: false, recvOnly: true, receiveVideo: false);
+      await pumpEvents();
+
+      final m = calls.media;
+      expect(m.opened, isTrue);
+      expect(m.ops.first, 'open:false:recvonly:audioonly');
+      expect(m.recvOnlyOpen, isTrue);
+      expect(m.receiveVideoOpen, isFalse, reason: 'karşı taraf kamerasını açmasın');
+      expect(m.tracksLive, isFalse);
+      expect(calls.provider.hasLocalAudio, isFalse);
+      expect(calls.provider.hasLocalVideo, isFalse);
+      expect(calls.provider.speakerOn, isTrue);
+      expect(calls.sentTo, contains('/app/rtc/call'));
+
+      calls.provider.end();
+      await pumpEvents();
+      expect(calls.leaks, isEmpty);
+    });
   });
 
   group('subscription', () {

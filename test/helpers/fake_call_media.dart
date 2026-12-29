@@ -63,12 +63,16 @@ class FakeCallMedia implements CallMedia {
   bool? speaker;
   int switches = 0;
 
-  /// Yalnız izleme açıldı (cihaz yok, recvonly).
+  /// Yalnız izleme / dinleme açıldı (cihaz yok, recvonly).
   bool recvOnlyOpen = false;
 
+  /// Karşı taraftan video istendi mi (`false`: yalnız ses, Mac kamerası açılmaz).
+  bool receiveVideoOpen = true;
+
   @override
-  Future<void> open({required bool video, bool recvOnly = false}) async {
-    ops.add(recvOnly ? 'open:$video:recvonly' : 'open:$video');
+  Future<void> open({required bool video, bool recvOnly = false, bool receiveVideo = true}) async {
+    final base = recvOnly ? 'open:$video:recvonly' : 'open:$video';
+    ops.add(receiveVideo ? base : '$base:audioonly');
     if (openGate != null) await openGate!.future;
     final error = openError?.call(video);
     if (error != null) throw error;
@@ -78,6 +82,7 @@ class FakeCallMedia implements CallMedia {
     }
     opened = true;
     recvOnlyOpen = recvOnly;
+    receiveVideoOpen = receiveVideo;
     tracksLive = !recvOnly; // recvonly: hiçbir cihaz açılmadı
     videoOpen = video && !recvOnly;
   }

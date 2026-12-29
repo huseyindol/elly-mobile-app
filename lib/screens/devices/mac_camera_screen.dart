@@ -15,6 +15,8 @@ import '../../widgets/app_snack_bar.dart';
 /// - **Görüntülü Konuş**: karşılıklı — bu telefonun kamerası ve mikrofonu da açılır, karşı tarafta
 ///   görüntünüz belirir, ses iki yönde akar (`Sonlandır` = iki tarafta da kamera/mikrofon kapanır).
 /// - **İzle ve Dinle**: bu telefondan hiçbir şey gönderilmez; karşı tarafın kamerası ve mikrofonu dinlenir.
+/// - **Sadece Dinle**: bu telefondan hiçbir şey gönderilmez ve görüntü istenmez; karşı tarafın kamerası
+///   açılmadan yalnızca mikrofon sesi dinlenir.
 ///
 /// Hedef kullanıcı `GET /users?audience=panel` listesinden seçilir (kullanıcı adı
 /// `mac-agent` barındıran otomatik önerilir); seçim `SharedPreferences`ta kalıcı.
@@ -80,8 +82,9 @@ class _MacCameraScreenState extends State<MacCameraScreen> {
     }
   }
 
-  /// [video]: bu telefonun kamerası açılsın mı; [recvOnly]: mikrofon da kapalı (yalnız izle ve dinle).
-  void _start({required bool video, required bool recvOnly}) {
+  /// [video]: bu telefonun kamerası açılsın mı; [recvOnly]: mikrofon da kapalı (yalnız izle/dinle);
+  /// [receiveVideo]: false ise karşı taraftan görüntü istenmez (Mac kamerası açılmaz).
+  void _start({required bool video, required bool recvOnly, bool receiveVideo = true}) {
     final target = _target;
     if (target == null) {
       showAppSnackBar(context, 'Önce bir cihaz kullanıcısı seçin.', error: true);
@@ -104,6 +107,7 @@ class _MacCameraScreenState extends State<MacCameraScreen> {
           peerName,
           video: video,
           recvOnly: recvOnly,
+          receiveVideo: receiveVideo,
         );
   }
 
@@ -148,8 +152,8 @@ class _MacCameraScreenState extends State<MacCameraScreen> {
                     Icon(Icons.phone_in_talk_rounded, size: 48, color: theme.colorScheme.primary),
                     const SizedBox(height: 8),
                     Text(
-                      'Seçili cihaz veya kullanıcıyla tek dokunuşla görüntülü konuşun ya da '
-                      'ortamı izleyin ve dinleyin.',
+                      'Seçili cihaz veya kullanıcıyla tek dokunuşla görüntülü konuşun, '
+                      'ortamı izleyin ya da kamera açmadan yalnızca dinleyin.',
                       textAlign: TextAlign.center,
                       style: theme.textTheme.bodySmall,
                     ),
@@ -227,6 +231,20 @@ class _MacCameraScreenState extends State<MacCameraScreen> {
                     Text(
                       'Bu telefondan ses ya da görüntü gönderilmez; karşı tarafın kamerası ve mikrofonu '
                       'dinlenir (~4 MB/dk).',
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.bodySmall?.copyWith(color: muted.color),
+                    ),
+                    const SizedBox(height: 16),
+                    OutlinedButton.icon(
+                      key: const ValueKey('mac_camera_listen'),
+                      onPressed: inCall ? null : () => _start(video: false, recvOnly: true, receiveVideo: false),
+                      style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14)),
+                      icon: const Icon(Icons.hearing_rounded),
+                      label: const Text('Sadece Dinle'),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Yalnızca karşı tarafın mikrofonu dinlenir; iki tarafın da kamerası açılmaz (~0.3 MB/dk).',
                       textAlign: TextAlign.center,
                       style: theme.textTheme.bodySmall?.copyWith(color: muted.color),
                     ),
