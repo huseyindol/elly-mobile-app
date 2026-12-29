@@ -149,7 +149,15 @@ class WebrtcCallMedia implements CallMedia {
 
   @override
   Future<String> createOffer() async {
-    final offer = await _pc!.createOffer();
+    // flutter_webrtc varsayılan olarak OfferToReceiveVideo=true gönderir; receiveVideo=false
+    // ("Sadece Dinle") iken bunu açıkça false geçmezsek teklife yine m=video eklenir ve Mac kamerası açılır.
+    final offer = await _pc!.createOffer({
+      'mandatory': {
+        'OfferToReceiveAudio': true,
+        'OfferToReceiveVideo': _receiveVideo,
+      },
+      'optional': const <dynamic>[],
+    });
     await _pc!.setLocalDescription(offer);
     return offer.sdp!;
   }
