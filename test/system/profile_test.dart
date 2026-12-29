@@ -110,11 +110,61 @@ void main() {
       expect(find.text('Sayfalar'), findsOneWidget);
       expect(find.text('İzinler (3)'), findsOneWidget);
       expect(key('profile_change_password'), findsOneWidget);
+      expect(key('profile_password_value'), findsOneWidget);
+      expect(find.text('••••••••'), findsOneWidget);
+      expect(key('profile_password_toggle'), findsOneWidget);
     });
 
-    testWidgets('OAuth account: no password change', (tester) async {
+    testWidgets('password row starts masked and reveals/hides on eye tap after login', (tester) async {
+      tester.view.physicalSize = const Size(800, 2400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      backend.permissions(const ['posts:read'], roles: const ['ADMIN']);
+      backend.ok('/users/me', _me());
+      backend.ok('/auth/login', {'token': 't', 'refreshToken': 'r', 'userId': '7', 'username': 'hdol'});
+      await tester.runAsync(() => auth.login(usernameOrEmail: 'hdol', password: 'MySecret123', tenantId: 't1'));
+      await tester.pumpWidget(
+        ChangeNotifierProvider<AuthProvider>.value(
+          value: auth,
+          child: MaterialApp(theme: appTheme, home: const ProfileScreen()),
+        ),
+      );
+      await settle(tester);
+
+      expect(tester.widget<Text>(key('profile_password_value')).data, '••••••••');
+
+      await tester.tap(key('profile_password_toggle'));
+      await settle(tester);
+      expect(tester.widget<Text>(key('profile_password_value')).data, 'MySecret123');
+
+      await tester.tap(key('profile_password_toggle'));
+      await settle(tester);
+      expect(tester.widget<Text>(key('profile_password_value')).data, '••••••••');
+    });
+
+    testWidgets('pre-existing session without saved password shows guidance SnackBar on eye tap', (tester) async {
+      backend.permissions(const ['posts:read']);
+      backend.ok('/users/me', _me());
+      FlutterSecureStorage.setMockInitialValues({'accessToken': 'a', 'tenantId': 't1'});
+      await tester.runAsync(() => auth.checkAuthStatus());
+      await tester.pumpWidget(
+        ChangeNotifierProvider<AuthProvider>.value(
+          value: auth,
+          child: MaterialApp(theme: appTheme, home: const ProfileScreen()),
+        ),
+      );
+      await settle(tester);
+
+      await tester.tap(key('profile_password_toggle'));
+      await settle(tester);
+      expect(find.textContaining('çıkış yapıp tekrar giriş yapın'), findsOneWidget);
+      expect(tester.widget<Text>(key('profile_password_value')).data, '••••••••');
+    });
+
+    testWidgets('OAuth account: no password change or password reveal', (tester) async {
       await pump(tester, const ProfileScreen(), me: _me(provider: 'google'));
       expect(key('profile_change_password'), findsNothing);
+      expect(key('profile_password_toggle'), findsNothing);
       expect(find.text('google'), findsOneWidget);
     });
 
@@ -197,11 +247,12 @@ void main() {
       expect(auth.isAuthenticated, isTrue);
     });
 
-    testWidgets('success sends exactly the two passwords', (tester) async {
+    testWidgets('success sends exactly the two passwords and updates stored session password', (tester) async {
       backend.routes['/users/me/password'] = (_) => jsonResponse({'result': true, 'data': null}, 200);
       await pump(tester, ChangePasswordScreen(apiService: backend.api));
       await fill(tester, 'Aa1aaaaa', 'Bb2bbbbb', 'Bb2bbbbb'); // ggignore
       expect(jsonDecode(puts().single.body), {'currentPassword': 'Aa1aaaaa', 'newPassword': 'Bb2bbbbb'}); // ggignore
+      expect(await auth.readSavedPassword(), 'Bb2bbbbb'); // ggignore
     });
   });
 }

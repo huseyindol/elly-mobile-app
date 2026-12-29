@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
+import '../../providers/auth_provider.dart';
 import '../../services/api_service.dart';
 import '../../services/user_admin.dart';
 import '../../widgets/app_scaffold.dart';
@@ -47,6 +49,8 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
     setState(() => _saving = true);
     try {
       await _api.put('/users/me/password', {'currentPassword': _current.text, 'newPassword': _new.text});
+      if (!mounted) return;
+      await context.read<AuthProvider?>()?.saveSessionPassword(_new.text);
       if (!mounted) return;
       ScaffoldMessenger.of(context).clearSnackBars();
       showAppSnackBar(context, 'Şifreniz değiştirildi');

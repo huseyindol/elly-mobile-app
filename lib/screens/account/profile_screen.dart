@@ -25,11 +25,42 @@ class ProfileScreen extends StatefulWidget {
 
 class _ProfileScreenState extends State<ProfileScreen> {
   String? _error;
+  bool _showPassword = false;
+  String? _revealedPassword;
 
   @override
   void initState() {
     super.initState();
     _load();
+  }
+
+  @override
+  void dispose() {
+    _revealedPassword = null;
+    super.dispose();
+  }
+
+  Future<void> _togglePassword() async {
+    if (_showPassword) {
+      setState(() {
+        _showPassword = false;
+        _revealedPassword = null;
+      });
+      return;
+    }
+    final saved = await context.read<AuthProvider>().readSavedPassword();
+    if (!mounted) return;
+    if (saved == null) {
+      showAppSnackBar(
+        context,
+        'Mevcut şifreyi görüntülemek için çıkış yapıp tekrar giriş yapın veya şifrenizi değiştirin.',
+      );
+      return;
+    }
+    setState(() {
+      _revealedPassword = saved;
+      _showPassword = true;
+    });
   }
 
   /// Always refetched on open (the drawer's copy may be stale); a cached profile stays visible meanwhile.
@@ -95,6 +126,42 @@ class _ProfileScreenState extends State<ProfileScreen> {
             Text(text.isEmpty ? '—' : text, style: const TextStyle(fontWeight: FontWeight.w600)),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _passwordRow() {
+    final muted = Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.65);
+    final shown = _showPassword && _revealedPassword != null;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        children: [
+          Text('Şifre', style: TextStyle(color: muted)),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: Text(
+                shown ? _revealedPassword! : '••••••••',
+                key: const ValueKey('profile_password_value'),
+                style: TextStyle(
+                  fontWeight: FontWeight.w600,
+                  fontFamily: shown ? 'monospace' : null,
+                  letterSpacing: shown ? 0.4 : 2,
+                ),
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ),
+          IconButton(
+            key: const ValueKey('profile_password_toggle'),
+            onPressed: _togglePassword,
+            icon: Icon(shown ? Icons.visibility_off_outlined : Icons.visibility_outlined, size: 20),
+            tooltip: shown ? 'Şifreyi gizle' : 'Şifreyi göster',
+            visualDensity: VisualDensity.compact,
+          ),
+        ],
       ),
     );
   }
@@ -178,7 +245,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 if (local)
                   OutlinedButton.icon(
                     key: const ValueKey('profile_change_password'),
-                    onPressed: () => _push(const ChangePasswordScreen()),
+                    onPressed: () async {
+                      await _push(const ChangePasswordScreen());
+                      if (mounted && _showPassword) {
+                        setState(() {
+                          _showPassword = false;
+                          _revealedPassword = null;
+                        });
+                      }
+                    },
                     icon: const Icon(Icons.lock_reset_rounded),
                     label: const Text('Şifre Değiştir'),
                   ),
@@ -195,6 +270,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               // Direkt mesaj ve arama bu numarayı ister (chat → "Direkt mesaj başlat").
               _row('Kullanıcı No', profile['id']),
               _row('Giriş Yöntemi', local ? 'E-posta / Şifre' : profile['provider']),
+              if (local) _passwordRow(),
               _row('Kayıt Tarihi', formatDateTimeTr(profile['createdAt']).split(' ').first),
             ]),
             _section('Roller', Icons.shield_outlined, [

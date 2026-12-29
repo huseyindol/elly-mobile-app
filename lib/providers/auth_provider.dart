@@ -15,6 +15,8 @@ class AuthProvider with ChangeNotifier {
     ApiService.onSessionExpired = () => logout(revokeRemote: false);
   }
 
+  static const _savedPasswordKey = 'savedPassword';
+
   bool _isLoading = false;
   bool _isAuthenticated = false;
   String? _errorMessage;
@@ -23,6 +25,7 @@ class AuthProvider with ChangeNotifier {
   // 2FA second step: set while waiting for the 6-digit code.
   String? _mfaToken;
   String? _mfaTenantId;
+  String? _pendingMfaPassword;
 
   // null = not loaded yet (or failed before any load) → UI hides gated actions.
   Set<String>? _permissions;
@@ -183,6 +186,7 @@ class AuthProvider with ChangeNotifier {
           'loginType': 'admin', // As requested, behaves like the admin panel
         }, tenantId: tenantId),
         tenantId,
+        sessionPassword: password,
       );
 
   /// Second login step for 2FA users: POST /auth/mfa/verify with the login's mfaToken.
@@ -191,6 +195,7 @@ class AuthProvider with ChangeNotifier {
     return _authenticate(
       () => _apiService.post('/auth/mfa/verify', {'mfaToken': _mfaToken, 'code': code}, tenantId: tenantId),
       tenantId,
+      sessionPassword: _pendingMfaPassword,
     );
   }
 
@@ -198,11 +203,30 @@ class AuthProvider with ChangeNotifier {
   void cancelMfa() {
     _mfaToken = null;
     _mfaTenantId = null;
+    _pendingMfaPassword = null;
     _errorMessage = null;
     notifyListeners();
   }
 
-  Future<bool> _authenticate(Future<dynamic> Function() request, String tenantId) async {
+  /// Reads the current session's password from OS-encrypted secure storage (Keychain / Keystore),
+  /// if saved on sign-in or password change. Returns null when signed out or not yet stored.
+  Future<String?> readSavedPassword() async {
+    if (!_isAuthenticated) return null;
+    final saved = await _secureStorage.read(key: _savedPasswordKey);
+    return (saved != null && saved.isNotEmpty) ? saved : null;
+  }
+
+  /// Updates the session password in OS-encrypted secure storage after a successful password change.
+  Future<void> saveSessionPassword(String password) async {
+    if (!_isAuthenticated || password.isEmpty) return;
+    await _secureStorage.write(key: _savedPasswordKey, value: password);
+  }
+
+  Future<bool> _authenticate(
+    Future<dynamic> Function() request,
+    String tenantId, {
+    String? sessionPassword,
+  }) async {
     _isLoading = true;
     _errorMessage = null;
     notifyListeners();
@@ -214,6 +238,7 @@ class AuthProvider with ChangeNotifier {
       if (user.mfaRequired) {
         _mfaToken = user.mfaToken;
         _mfaTenantId = tenantId;
+        _pendingMfaPassword = sessionPassword;
         if (_mfaToken == null) _errorMessage = '2FA doğrulama token\'ı alınamadı.';
         _isLoading = false;
         notifyListeners();
@@ -223,6 +248,9 @@ class AuthProvider with ChangeNotifier {
       await _secureStorage.write(key: 'accessToken', value: user.token);
       await _secureStorage.write(key: 'refreshToken', value: user.refreshToken);
       await _secureStorage.write(key: 'tenantId', value: tenantId);
+      if (sessionPassword != null && sessionPassword.isNotEmpty) {
+        await _secureStorage.write(key: _savedPasswordKey, value: sessionPassword);
+      }
       if (user.expiredDate != null) {
         await _secureStorage.write(key: 'tokenExpiresAt', value: '${user.expiredDate}');
       }
@@ -238,6 +266,7 @@ class AuthProvider with ChangeNotifier {
 
       _mfaToken = null;
       _mfaTenantId = null;
+      _pendingMfaPassword = null;
       // Seed from the auth response so a failed permissions call still leaves a usable UI.
       _permissions = user.permissions?.toSet();
       _roles = user.roles ?? const [];
@@ -273,6 +302,7 @@ class AuthProvider with ChangeNotifier {
     _cachedUserId = null;
     _mfaToken = null;
     _mfaTenantId = null;
+    _pendingMfaPassword = null;
     _permissions = null;
     _roles = const [];
     _permissionsError = null;
