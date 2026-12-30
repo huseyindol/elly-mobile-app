@@ -141,7 +141,17 @@ class _CallScreenState extends State<CallScreen> {
             fit: StackFit.expand,
             children: [
               if (showRemote)
-                Semantics(label: 'Karşı tarafın görüntüsü', image: true, child: media.remoteView())
+                Semantics(
+                  label: call.callMode == 'SCREEN' ? 'Mac ekran görüntüsü' : 'Karşı tarafın görüntüsü',
+                  image: true,
+                  child: call.callMode == 'SCREEN'
+                      ? InteractiveViewer(
+                          minScale: 1,
+                          maxScale: 4,
+                          child: media.remoteView(contain: true),
+                        )
+                      : media.remoteView(),
+                )
               else
                 const AmbientBackground(child: SizedBox.expand()),
               SafeArea(

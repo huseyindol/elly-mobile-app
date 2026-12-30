@@ -45,6 +45,12 @@ abstract final class StompDest {
     return '/topic/tenant/$tenantId/user/$userId/rtc';
   }
 
+  /// Remote Mac device control & status signals (Mac agent ↔ mobile/panel).
+  static String userDevice(String tenantId, int userId) {
+    assert(isSafeTenantId(tenantId), 'unsafe tenant id: $tenantId');
+    return '/topic/tenant/$tenantId/user/$userId/device';
+  }
+
   static String group(String tenantId, String groupId) => '/topic/tenant/$tenantId/group/$groupId';
   static String typing(String tenantId, String groupId) => '/topic/tenant/$tenantId/group/$groupId/typing';
   static String read(String tenantId, String groupId) => '/topic/tenant/$tenantId/group/$groupId/read';
@@ -64,4 +70,7 @@ abstract final class StompDest {
   /// `DtoCallSdp {sdpType, sdp}` / `DtoCallIce {candidate, sdpMid, sdpMLineIndex}`, relayed opaquely to the peer.
   static String rtcSdp(String callId) => '/app/rtc/$callId/sdp';
   static String rtcIce(String callId) => '/app/rtc/$callId/ice';
+
+  /// `DtoDeviceRelayRequest {targetUserId, action, requestId?, payload?}` — admin-only device control relay.
+  static const deviceRelay = '/app/device/relay';
 }

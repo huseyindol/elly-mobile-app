@@ -158,6 +158,7 @@ class CallMachine {
   String _peerName = '';
   int? _calleeUserId;
   String? _groupId;
+  String? _callMode;
   bool _dialed = false;
   bool _answering = false;
   int _generation = 0;
@@ -175,6 +176,7 @@ class CallMachine {
   bool get ringAll => _ringAll;
   int? get peerUserId => _peerUserId;
   String get peerName => _peerName;
+  String? get callMode => _callMode;
 
   /// Own call: the dial frame went out (before that the microphone/camera is being opened).
   bool get dialed => _dialed;
@@ -186,7 +188,7 @@ class CallMachine {
   int get generation => _generation;
 
   /// Starts an own call: outgoing, nothing sent yet — media opens first, then [dial]. False while in a call.
-  bool begin(int calleeUserId, String peerName, {String? groupId}) {
+  bool begin(int calleeUserId, String peerName, {String? groupId, String? callMode}) {
     if (_phase != CallPhase.idle) return false;
     _generation++;
     _phase = CallPhase.outgoing;
@@ -195,6 +197,7 @@ class CallMachine {
     _peerUserId = calleeUserId;
     _peerName = displayPeerName(peerName);
     _groupId = isUuid(groupId) ? groupId : null;
+    _callMode = callMode;
     return true;
   }
 
@@ -202,7 +205,11 @@ class CallMachine {
     if (generation != _generation || _phase != CallPhase.outgoing || _dialed) return const [];
     _dialed = true;
     return [
-      CallSend(StompDest.rtcCall, {'calleeUserId': _calleeUserId, 'groupId': ?_groupId}),
+      CallSend(StompDest.rtcCall, {
+        'calleeUserId': _calleeUserId,
+        'groupId': ?_groupId,
+        'callMode': ?_callMode,
+      }),
     ];
   }
 
@@ -385,6 +392,7 @@ class CallMachine {
     _peerName = '';
     _calleeUserId = null;
     _groupId = null;
+    _callMode = null;
     _dialed = false;
     _answering = false;
   }

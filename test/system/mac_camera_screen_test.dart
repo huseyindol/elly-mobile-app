@@ -1,4 +1,8 @@
+import 'dart:convert';
+
+import 'package:elly_mobile_app/config/nav_config.dart';
 import 'package:elly_mobile_app/providers/auth_provider.dart';
+import 'package:elly_mobile_app/providers/mac_device_provider.dart';
 import 'package:elly_mobile_app/screens/devices/mac_camera_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -15,6 +19,7 @@ void main() {
   late AuthProvider auth;
   late FakeRealtime live;
   late FakeCalls calls;
+  late MacDeviceProvider macDevice;
 
   const me = {
     'id': 4,
@@ -33,6 +38,7 @@ void main() {
     auth = backend.newAuth();
     live = FakeRealtime(backend);
     calls = FakeCalls(live);
+    macDevice = MacDeviceProvider(realtime: live.realtime);
     SharedPreferences.setMockInitialValues({});
     // Sahte backend sorgu dizesini yok sayar: /users?audience=panel → '/users'.
     backend.ok('/users', [
@@ -43,6 +49,7 @@ void main() {
   });
 
   tearDown(() {
+    macDevice.dispose();
     calls.dispose();
     live.dispose();
   });
@@ -58,10 +65,12 @@ void main() {
     live.realtime.start();
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
     calls.provider.start(who['id'] as int, tenantId: 't1');
+    macDevice.start(who['id'] as int, tenantId: 't1');
     await tester.pumpWidget(
       MultiProvider(
         providers: [
           ChangeNotifierProvider<AuthProvider>.value(value: auth),
+          ChangeNotifierProvider<MacDeviceProvider>.value(value: macDevice),
           ...live.providers,
           ...calls.providers,
         ],
@@ -69,6 +78,33 @@ void main() {
       ),
     );
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pump();
+    // Sahte Mac ajanından STATUS_RES gönder (sürekli dönen yenileme göstergesini sonlandır).
+    if (NavConfig.quickCallUsernames.contains(who['username'])) {
+      live.push('/topic/tenant/t1/user/${who['id']}/device', {
+        'senderUserId': 21,
+        'senderUsername': 'mac-agent',
+        'action': 'STATUS_RES',
+        'payload': {
+          'displayBrightness': 0.5,
+          'keyboardBrightness': 0.0,
+          'volume': 0.4,
+          'muted': false,
+          'batteryPercent': 85,
+          'isCharging': true,
+          'onACPower': true,
+          'cpuPercent': 12.0,
+          'ramUsedGb': 8.2,
+          'ramTotalGb': 16.0,
+          'displayCount': 1,
+          'caffeineEnabled': false,
+          'screenCaptureGranted': true,
+          'privacyMode': 'all',
+          'soundWatchEnabled': false,
+          'soundThresholdDb': -28.0,
+        },
+      });
+    }
     await tester.pumpAndSettle();
   }
 
@@ -120,6 +156,45 @@ void main() {
     expect(calls.sentTo, contains('/app/rtc/call'));
     expect((calls.sent.single[1] as Map)['calleeUserId'], 21);
     calls.provider.reset();
+    await tester.pump();
+  });
+
+  testWidgets('"Ekranı İzle": callMode SCREEN olarak gönderilir ve cihaz açılmaz', (tester) async {
+    await pump(tester);
+
+    await tap(tester, 'mac_camera_screen');
+
+    expect(calls.media.ops.first, 'open:false:recvonly');
+    expect(calls.media.tracksLive, isFalse);
+    expect(calls.sentTo, contains('/app/rtc/call'));
+    final body = calls.sent.single[1] as Map;
+    expect(body['calleeUserId'], 21);
+    expect(body['callMode'], 'SCREEN');
+    calls.provider.reset();
+    await tester.pump();
+  });
+
+  testWidgets('uzaktan donanım kumandası: parlaklık %0 ve pano gönderme röleye iletilir', (tester) async {
+    await pump(tester);
+
+    await tap(tester, 'mac_brightness_zero');
+    await tester.enterText(key('mac_clipboard_input'), 'test metin');
+    await tap(tester, 'mac_clipboard_send');
+    await tap(tester, 'mac_screenshot_btn');
+
+    final actions = live.link.sent
+        .where((e) => e.$1 == '/app/device/relay')
+        .map((e) => (jsonDecode(e.$2) as Map)['action'])
+        .toList();
+    expect(actions, contains('SET_BRIGHTNESS'));
+    expect(actions, contains('CLIPBOARD_SET'));
+    expect(actions, contains('SCREENSHOT_REQ'));
+    live.push('/topic/tenant/t1/user/4/device', {
+      'senderUserId': 21,
+      'senderUsername': 'mac-agent',
+      'action': 'SCREENSHOT_RES',
+      'payload': {'ok': false, 'error': 'test'},
+    });
     await tester.pump();
   });
 

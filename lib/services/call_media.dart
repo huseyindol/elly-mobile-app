@@ -82,7 +82,7 @@ abstract class CallMedia {
   Future<void> setSpeaker(bool on);
 
   Widget localView();
-  Widget remoteView();
+  Widget remoteView({bool contain = false});
 
   /// Stops every track, closes the peer connection, releases the renderers. Idempotent.
   Future<void> close();

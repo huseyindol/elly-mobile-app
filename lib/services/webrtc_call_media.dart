@@ -205,7 +205,12 @@ class WebrtcCallMedia implements CallMedia {
       RTCVideoView(_localRenderer, mirror: _front, objectFit: RTCVideoViewObjectFit.RTCVideoViewObjectFitCover);
 
   @override
-  Widget remoteView() => RTCVideoView(_remoteRenderer);
+  Widget remoteView({bool contain = false}) => RTCVideoView(
+    _remoteRenderer,
+    objectFit: contain
+        ? RTCVideoViewObjectFit.RTCVideoViewObjectFitContain
+        : RTCVideoViewObjectFit.RTCVideoViewObjectFitCover,
+  );
 
   @override
   Future<void> close() async {

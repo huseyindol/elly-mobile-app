@@ -154,7 +154,7 @@ class FakeCallMedia implements CallMedia {
   Widget localView() => const SizedBox(key: ValueKey('fake_local_video'));
 
   @override
-  Widget remoteView() => const SizedBox(key: ValueKey('fake_remote_video'));
+  Widget remoteView({bool contain = false}) => const SizedBox(key: ValueKey('fake_remote_video'));
 
   @override
   Future<void> close() async {

@@ -149,6 +149,7 @@ class CallProvider extends ChangeNotifier {
   bool get ringAll => _machine.ringAll;
   String get peerName => _machine.peerName;
   int? get peerUserId => _machine.peerUserId;
+  String? get callMode => _machine.callMode;
   bool get dialed => _machine.dialed;
   bool get ringing => _machine.dialed && _machine.callId != null;
   bool get answering => _machine.answering;
@@ -273,6 +274,7 @@ class CallProvider extends ChangeNotifier {
   ///
   /// [recvOnly]: watches and/or hears the peer without opening this device's microphone/camera (Mac camera page).
   /// [receiveVideo]: when false, requests audio-only (`m=audio`) so the peer's camera is not opened.
+  /// [callMode]: optional hint (`VIDEO`, `AUDIO_ONLY`, `SCREEN`) forwarded on `INCOMING_CALL`.
   Future<void> call(
     int userId,
     String name, {
@@ -280,6 +282,7 @@ class CallProvider extends ChangeNotifier {
     required bool video,
     bool recvOnly = false,
     bool receiveVideo = true,
+    String? callMode,
   }) async {
     if (_userId == null || userId == _userId) return;
     if (!realtime.connected) {
@@ -288,7 +291,7 @@ class CallProvider extends ChangeNotifier {
       );
       return;
     }
-    if (!_machine.begin(userId, name, groupId: groupId)) {
+    if (!_machine.begin(userId, name, groupId: groupId, callMode: callMode)) {
       _notify(const CallNotice('Zaten bir görüşmedesiniz.'));
       return;
     }

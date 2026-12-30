@@ -10,6 +10,7 @@ import 'models/chat_models.dart';
 import 'providers/auth_provider.dart';
 import 'providers/call_provider.dart';
 import 'providers/chat_provider.dart';
+import 'providers/mac_device_provider.dart';
 import 'providers/notifications_provider.dart';
 import 'screens/call_screen.dart';
 import 'screens/login_screen.dart';
@@ -37,6 +38,7 @@ void main() {
           create: (_) => ChatProvider(api: api, realtime: realtime),
         ),
         ChangeNotifierProvider(create: (_) => CallProvider(realtime: realtime)),
+        ChangeNotifierProvider(create: (_) => MacDeviceProvider(realtime: realtime)),
       ],
       child: const EllyMobileApp(),
     ),
@@ -103,7 +105,9 @@ class _AuthWrapperState extends State<AuthWrapper> {
   late final AppLifecycleListener _lifecycle;
   StreamSubscription<AppNotification>? _incoming;
   CallProvider? _call;
+  MacDeviceProvider? _macDevice;
   StreamSubscription<CallNotice>? _callNotices;
+  StreamSubscription<MacSoundAlert>? _soundAlertSub;
   Route<void>? _callRoute;
   int? _callUserId;
   String? _callTenantId;
@@ -113,7 +117,9 @@ class _AuthWrapperState extends State<AuthWrapper> {
     super.initState();
     _lifecycle = AppLifecycleListener(onStateChange: _onLifecycle);
     _call = context.read<CallProvider?>()?..addListener(_onCall);
+    _macDevice = context.read<MacDeviceProvider?>();
     _callNotices = _call?.notices.listen(_showCallNotice);
+    _soundAlertSub = _macDevice?.soundAlerts.listen(_showSoundAlert);
   }
 
   @override
@@ -122,6 +128,7 @@ class _AuthWrapperState extends State<AuthWrapper> {
     _incoming?.cancel();
     _call?.removeListener(_onCall);
     _callNotices?.cancel();
+    _soundAlertSub?.cancel();
     super.dispose();
   }
 
@@ -154,6 +161,7 @@ class _AuthWrapperState extends State<AuthWrapper> {
 
   void _sessionEnded() {
     _call?.reset();
+    _macDevice?.reset();
     _callUserId = null;
     _callTenantId = null;
     _incoming?.cancel();
@@ -220,6 +228,32 @@ class _AuthWrapperState extends State<AuthWrapper> {
     );
   }
 
+  void _showSoundAlert(MacSoundAlert alert) {
+    final navContext = EllyMobileApp.navigatorKey.currentContext;
+    if (navContext == null) return;
+    showAppSnackBar(
+      navContext,
+      alert.message,
+      persist: false,
+      duration: const Duration(seconds: 12),
+      action: SnackBarAction(
+        label: 'Dinle',
+        onPressed: () {
+          if (alert.agentUserId > 0) {
+            _call?.call(
+              alert.agentUserId,
+              'Hızlı Arama',
+              video: false,
+              recvOnly: true,
+              receiveVideo: false,
+              callMode: 'AUDIO_ONLY',
+            );
+          }
+        },
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
@@ -235,6 +269,7 @@ class _AuthWrapperState extends State<AuthWrapper> {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && _callUserId == callUserId && _callTenantId == callTenantId) {
           _call?.start(callUserId, tenantId: callTenantId);
+          _macDevice?.start(callUserId, tenantId: callTenantId);
         }
       });
     }
