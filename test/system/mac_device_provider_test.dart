@@ -106,4 +106,55 @@ void main() {
 
     await sub.cancel();
   });
+
+  test('applies optimistic updates when status is loaded', () {
+    live.push('/topic/tenant/t1/user/4/device', {
+      'senderUserId': 21,
+      'action': 'STATUS_RES',
+      'payload': {
+        'displayBrightness': 0.5,
+        'keyboardBrightness': 0.0,
+        'volume': 0.5,
+        'muted': false,
+        'caffeineEnabled': false,
+        'screenCaptureGranted': true,
+        'privacyMode': 'all',
+        'soundWatchEnabled': false,
+        'soundThresholdDb': -28.0,
+      },
+    });
+
+    provider.setBrightness(21, 0.25);
+    provider.setSoundWatch(21, enabled: true, thresholdDb: -20);
+    provider.setCaffeine(21, true);
+
+    expect(provider.status?.displayBrightness, 0.25);
+    expect(provider.status?.soundWatchEnabled, isTrue);
+    expect(provider.status?.soundThresholdDb, -20.0);
+    expect(provider.status?.caffeineEnabled, isTrue);
+  });
+
+  test('retries STATUS_REQ automatically when realtime reconnects', () async {
+    final offlineBackend = FakeBackend();
+    FlutterSecureStorage.setMockInitialValues({'accessToken': 'a', 'tenantId': 't1'});
+    final offlineLive = FakeRealtime(offlineBackend);
+    final p = MacDeviceProvider(realtime: offlineLive.realtime);
+    addTearDown(() {
+      p.dispose();
+      offlineLive.dispose();
+    });
+
+    p.start(4, tenantId: 't1');
+    p.requestStatus(21);
+    expect(offlineLive.realtime.connected, isFalse);
+
+    offlineLive.realtime.start();
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+
+    final sent = offlineLive.link.sent
+        .where((e) => e.$1 == '/app/device/relay')
+        .map((e) => (jsonDecode(e.$2) as Map)['action'])
+        .toList();
+    expect(sent, contains('STATUS_REQ'));
+  });
 }

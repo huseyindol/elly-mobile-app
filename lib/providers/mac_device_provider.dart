@@ -76,6 +76,34 @@ class MacDeviceStatus {
       soundThresholdDb: asDouble('soundThresholdDb', -28).clamp(-50, -10),
     );
   }
+
+  MacDeviceStatus copyWith({
+    double? displayBrightness,
+    double? keyboardBrightness,
+    double? volume,
+    bool? muted,
+    bool? caffeineEnabled,
+    String? privacyMode,
+    bool? soundWatchEnabled,
+    double? soundThresholdDb,
+  }) => MacDeviceStatus(
+    displayBrightness: displayBrightness ?? this.displayBrightness,
+    keyboardBrightness: keyboardBrightness ?? this.keyboardBrightness,
+    volume: volume ?? this.volume,
+    muted: muted ?? this.muted,
+    batteryPercent: batteryPercent,
+    isCharging: isCharging,
+    onACPower: onACPower,
+    cpuPercent: cpuPercent,
+    ramUsedGb: ramUsedGb,
+    ramTotalGb: ramTotalGb,
+    displayCount: displayCount,
+    caffeineEnabled: caffeineEnabled ?? this.caffeineEnabled,
+    screenCaptureGranted: screenCaptureGranted,
+    privacyMode: privacyMode ?? this.privacyMode,
+    soundWatchEnabled: soundWatchEnabled ?? this.soundWatchEnabled,
+    soundThresholdDb: soundThresholdDb ?? this.soundThresholdDb,
+  );
 }
 
 /// Mac ajanından gelen yüksek ortam sesi uyarısı (`SOUND_ALERT`).
@@ -99,10 +127,15 @@ class MacSoundAlert {
 class MacDeviceProvider extends ChangeNotifier {
   final RealtimeService realtime;
 
-  MacDeviceProvider({required this.realtime});
+  MacDeviceProvider({required this.realtime}) {
+    _lastSeq = realtime.connectionSeq;
+    realtime.addListener(_onRealtimeChanged);
+  }
 
   RealtimeSubscription? _sub;
   int? _userId;
+  int? _lastTargetUserId;
+  int _lastSeq = 0;
   int _reqCounter = 0;
 
   MacDeviceStatus? _status;
@@ -116,6 +149,7 @@ class MacDeviceProvider extends ChangeNotifier {
 
   final _soundAlerts = StreamController<MacSoundAlert>.broadcast();
 
+  bool get connected => realtime.connected;
   MacDeviceStatus? get status => _status;
   String? get remoteClipboard => _remoteClipboard;
   Uint8List? get screenshotBytes => _screenshotBytes;
@@ -140,6 +174,7 @@ class MacDeviceProvider extends ChangeNotifier {
     _sub?.cancel();
     _sub = null;
     _userId = null;
+    _lastTargetUserId = null;
     _status = null;
     _remoteClipboard = null;
     _screenshotBytes = null;
@@ -151,9 +186,28 @@ class MacDeviceProvider extends ChangeNotifier {
 
   @override
   void dispose() {
+    realtime.removeListener(_onRealtimeChanged);
     reset();
     _soundAlerts.close();
     super.dispose();
+  }
+
+  void _onRealtimeChanged() {
+    final seq = realtime.connectionSeq;
+    final reconnected = realtime.connected && seq != _lastSeq;
+    _lastSeq = seq;
+    if (reconnected && _lastTargetUserId != null && _userId != null) {
+      requestStatus(_lastTargetUserId!);
+    } else {
+      notifyListeners();
+    }
+  }
+
+  void _patchStatus(MacDeviceStatus Function(MacDeviceStatus current) update) {
+    final cur = _status;
+    if (cur == null) return;
+    _status = update(cur);
+    notifyListeners();
   }
 
   bool _send(int targetUserId, String action, [Map<String, Object?>? payload]) {
@@ -169,6 +223,7 @@ class MacDeviceProvider extends ChangeNotifier {
   }
 
   void requestStatus(int targetUserId) {
+    _lastTargetUserId = targetUserId;
     if (_send(targetUserId, 'STATUS_REQ')) {
       _loadingStatus = true;
       _statusTimer?.cancel();
@@ -182,19 +237,30 @@ class MacDeviceProvider extends ChangeNotifier {
   }
 
   void setBrightness(int targetUserId, double level) {
-    _send(targetUserId, 'SET_BRIGHTNESS', {'level': level.clamp(0.0, 1.0)});
+    final clamped = level.clamp(0.0, 1.0);
+    if (_send(targetUserId, 'SET_BRIGHTNESS', {'level': clamped})) {
+      _patchStatus((s) => s.copyWith(displayBrightness: clamped));
+    }
   }
 
   void setKeyboardLight(int targetUserId, double level) {
-    _send(targetUserId, 'SET_KEYBOARD_LIGHT', {'level': level.clamp(0.0, 1.0)});
+    final clamped = level.clamp(0.0, 1.0);
+    if (_send(targetUserId, 'SET_KEYBOARD_LIGHT', {'level': clamped})) {
+      _patchStatus((s) => s.copyWith(keyboardBrightness: clamped));
+    }
   }
 
   void setVolume(int targetUserId, double level) {
-    _send(targetUserId, 'SET_VOLUME', {'level': level.clamp(0.0, 1.0)});
+    final clamped = level.clamp(0.0, 1.0);
+    if (_send(targetUserId, 'SET_VOLUME', {'level': clamped})) {
+      _patchStatus((s) => s.copyWith(volume: clamped));
+    }
   }
 
   void setMuted(int targetUserId, bool muted) {
-    _send(targetUserId, 'SET_MUTE', {'muted': muted});
+    if (_send(targetUserId, 'SET_MUTE', {'muted': muted})) {
+      _patchStatus((s) => s.copyWith(muted: muted));
+    }
   }
 
   void toggleMedia(int targetUserId) {
@@ -206,18 +272,25 @@ class MacDeviceProvider extends ChangeNotifier {
   }
 
   void setCaffeine(int targetUserId, bool enabled) {
-    _send(targetUserId, 'SET_CAFFEINE', {'enabled': enabled});
+    if (_send(targetUserId, 'SET_CAFFEINE', {'enabled': enabled})) {
+      _patchStatus((s) => s.copyWith(caffeineEnabled: enabled));
+    }
   }
 
   void setPrivacyMode(int targetUserId, String mode, {int dndMinutes = 30}) {
-    _send(targetUserId, 'SET_PRIVACY_MODE', {'mode': mode, 'dndMinutes': dndMinutes});
+    if (_send(targetUserId, 'SET_PRIVACY_MODE', {'mode': mode, 'dndMinutes': dndMinutes})) {
+      _patchStatus((s) => s.copyWith(privacyMode: mode));
+    }
   }
 
   void setSoundWatch(int targetUserId, {required bool enabled, required double thresholdDb}) {
-    _send(targetUserId, 'SET_SOUND_WATCH', {
+    final clamped = thresholdDb.clamp(-50.0, -10.0);
+    if (_send(targetUserId, 'SET_SOUND_WATCH', {
       'enabled': enabled,
-      'thresholdDb': thresholdDb.clamp(-50.0, -10.0),
-    });
+      'thresholdDb': clamped,
+    })) {
+      _patchStatus((s) => s.copyWith(soundWatchEnabled: enabled, soundThresholdDb: clamped));
+    }
   }
 
   void sendClipboard(int targetUserId, String text) {

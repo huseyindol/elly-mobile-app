@@ -413,6 +413,21 @@ class _MacCameraScreenState extends State<MacCameraScreen> {
                 ),
               ],
             ),
+            if (!device.connected) ...[
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Icon(Icons.cloud_off_rounded, size: 16, color: theme.colorScheme.error),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      'Canlı bağlantı bekleniyor…',
+                      style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.error),
+                    ),
+                  ),
+                ],
+              ),
+            ],
             if (s != null) ...[
               const SizedBox(height: 8),
               Wrap(
@@ -445,7 +460,7 @@ class _MacCameraScreenState extends State<MacCameraScreen> {
                 OutlinedButton(
                   key: const ValueKey('mac_brightness_zero'),
                   onPressed: () {
-                    setState(() => _pendingBrightness = 0);
+                    setState(() => _pendingBrightness = null);
                     device.setBrightness(targetId, 0);
                   },
                   child: const Text('%0'),
@@ -463,7 +478,7 @@ class _MacCameraScreenState extends State<MacCameraScreen> {
                 OutlinedButton(
                   key: const ValueKey('mac_brightness_full'),
                   onPressed: () {
-                    setState(() => _pendingBrightness = 1);
+                    setState(() => _pendingBrightness = null);
                     device.setBrightness(targetId, 1);
                   },
                   child: const Text('%100'),
@@ -477,7 +492,7 @@ class _MacCameraScreenState extends State<MacCameraScreen> {
                 OutlinedButton(
                   key: const ValueKey('mac_kb_zero'),
                   onPressed: () {
-                    setState(() => _pendingKeyboard = 0);
+                    setState(() => _pendingKeyboard = null);
                     device.setKeyboardLight(targetId, 0);
                   },
                   child: const Text('%0'),
@@ -495,7 +510,7 @@ class _MacCameraScreenState extends State<MacCameraScreen> {
                 OutlinedButton(
                   key: const ValueKey('mac_kb_full'),
                   onPressed: () {
-                    setState(() => _pendingKeyboard = 1);
+                    setState(() => _pendingKeyboard = null);
                     device.setKeyboardLight(targetId, 1);
                   },
                   child: const Text('%100'),
