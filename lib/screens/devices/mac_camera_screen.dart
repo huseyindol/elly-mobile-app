@@ -614,7 +614,7 @@ class _MacCameraScreenState extends State<MacCameraScreen> {
               title: const Text('Ses Algılamayı Aç'),
               subtitle: const Text('Eşik üstü seste bildirim gönderir ve tek dokunuşla dinleme sunar'),
               value: enabled,
-              onChanged: (v) => device.setSoundWatch(targetId, enabled: v, thresholdDb: threshold),
+              onChanged: (v) => device.setSoundWatch(targetId, enabled: v),
             ),
             Text('Hassasiyet Eşiği: ${threshold.round()} dB'),
             Slider(
@@ -625,7 +625,7 @@ class _MacCameraScreenState extends State<MacCameraScreen> {
               onChanged: (v) => setState(() => _pendingThresholdDb = v),
               onChangeEnd: (v) {
                 setState(() => _pendingThresholdDb = null);
-                device.setSoundWatch(targetId, enabled: enabled, thresholdDb: v);
+                device.setSoundWatch(targetId, thresholdDb: v);
               },
             ),
           ],
@@ -646,8 +646,13 @@ class _MacCameraScreenState extends State<MacCameraScreen> {
               children: [
                 Icon(Icons.content_paste_rounded, color: theme.colorScheme.primary),
                 const SizedBox(width: 8),
-                Expanded(child: Text('Hızlı Pano & Ekran Görüntüsü', style: theme.textTheme.titleMedium)),
+                Expanded(child: Text('Pano Paylaşımı & Ekran Görüntüsü', style: theme.textTheme.titleMedium)),
               ],
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Telefon ve Mac arasında kopyalanan metin/linki anında aktarır veya Mac ekranının fotoğrafını çeker.',
+              style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurface.withValues(alpha: 0.7)),
             ),
             const SizedBox(height: 12),
             TextField(

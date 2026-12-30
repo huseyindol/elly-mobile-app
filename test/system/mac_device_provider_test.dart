@@ -157,4 +157,19 @@ void main() {
         .toList();
     expect(sent, contains('STATUS_REQ'));
   });
+
+  test('setSoundWatch sends partial payloads without overwriting the other field', () {
+    provider.setSoundWatch(21, enabled: false);
+    provider.setSoundWatch(21, thresholdDb: -22);
+
+    final sent = live.link.sent
+        .where((e) => e.$1 == '/app/device/relay')
+        .map((e) => jsonDecode(e.$2) as Map)
+        .toList();
+    expect(sent, hasLength(2));
+    expect(sent[0]['action'], 'SET_SOUND_WATCH');
+    expect(sent[0]['payload'], {'enabled': false});
+    expect(sent[1]['action'], 'SET_SOUND_WATCH');
+    expect(sent[1]['payload'], {'thresholdDb': -22.0});
+  });
 }

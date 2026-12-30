@@ -283,12 +283,14 @@ class MacDeviceProvider extends ChangeNotifier {
     }
   }
 
-  void setSoundWatch(int targetUserId, {required bool enabled, required double thresholdDb}) {
-    final clamped = thresholdDb.clamp(-50.0, -10.0);
-    if (_send(targetUserId, 'SET_SOUND_WATCH', {
-      'enabled': enabled,
-      'thresholdDb': clamped,
-    })) {
+  void setSoundWatch(int targetUserId, {bool? enabled, double? thresholdDb}) {
+    final clamped = thresholdDb?.clamp(-50.0, -10.0);
+    final payload = <String, Object?>{
+      'enabled': ?enabled,
+      'thresholdDb': ?clamped,
+    };
+    if (payload.isEmpty) return;
+    if (_send(targetUserId, 'SET_SOUND_WATCH', payload)) {
       _patchStatus((s) => s.copyWith(soundWatchEnabled: enabled, soundThresholdDb: clamped));
     }
   }
